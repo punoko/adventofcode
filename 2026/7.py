@@ -1,45 +1,37 @@
 import sys
-
-input = sys.stdin.read()
-part1 = 0
-part2 = 0
-
-INSTRUCTIONS = {}
-SOLVED = {}
+from collections import defaultdict
 
 
-def recurse(target: str) -> tuple[int, int]:
-    i = INSTRUCTIONS[target]
-    res = None
-    if target in SOLVED:
-        print(target, "already solved")
-        return SOLVED[target]
-    if "at" in i:
-        a, b = i[-1].split(",")
-        print(target, "at", a, b)
-        res = int(a), int(b)
-        SOLVED[target] = res
-        return res
-    if "from" in i:
-        aa, bb = i[1].split(",")
-        a, b = recurse(i[-1])
-        print(target, aa, bb, "from", a, b)
-        res = a + int(aa), b + int(bb)
-        SOLVED[target] = res
-        return res
-    if "between" in i:
-        a, b = recurse(i[2])
-        c, d = recurse(i[4])
-        print(target, "between", a, b, "and", c, d)
-        res = (c - a) // 2 + a, (d - b) // 2 + b
-        SOLVED[target] = res
-        return res
-    raise ValueError
+def coordinates(xy: str) -> complex:
+    x, y = xy.split(",")
+    return complex(int(x), int(y))
 
 
-for line in input.splitlines():
-    tag, message = line.split(maxsplit=1)
-    INSTRUCTIONS[tag] = message.split()
+def parse(line: str) -> dict:
+    match line.split():
+        case a, _, "at", xy:
+            return {a: 1, 0: coordinates(xy)}
+        case a, _, xy, "from", b:
+            return {a: 1, b: -1, 0: coordinates(xy)}
+        case a, _, "between", b, _, c:
+            return {a: 2, b: -1, c: -1}
+        case _:
+            raise ValueError
 
-part1 = recurse("SHOVEL")
-print(part1)
+
+lines = sys.stdin.read().splitlines()
+EQUATIONS = [defaultdict(float, parse(line)) for line in lines]
+for eq in EQUATIONS:
+    loc = next(k for k in eq if k and eq[k])
+    coef = eq[loc]
+    for k in eq:
+        eq[k] /= coef
+    for other in EQUATIONS:
+        if other != eq and other.get(loc):
+            coef = other[loc]
+            for k in eq:
+                other[k] -= eq[k] * coef
+
+for part in "SHOVEL", "X":
+    xy = next(eq[0] for eq in EQUATIONS if eq.get(part))
+    print(f"{xy.real:n},{xy.imag:n}")
